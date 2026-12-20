@@ -175,11 +175,13 @@ function conceptoPorPalabras(g) {
   const t = normalizarTexto(g.detalle);
   if (g.categoria === "BIENES DE CAPITAL" || g.categoria === "INVERSIÓN INICIAL") return "Inversión / bienes de capital";
   if (/cremac/.test(t)) return "Cremación";
-  if (/transport|traslado|flete|miguel|envio/.test(t)) return "Transporte";
   if (/comisi|vete|recomendac/.test(t)) return "Comisiones veterinarias";
+  if (/transport|traslado|flete|miguel|envio|cadete|viaje/.test(t)) return "Transporte";
   if (/sueldo|armado|armados/.test(t)) return "Sueldos y armado";
-  if (/alquiler|epec|aguas|servidor|telefono|linea|hosting|internet/.test(t)) return "Alquiler y servicios";
-  if (/urna|caja|box|bolsa|arbol|foto|impres|papel|sticker|precinto|guante|alcohol|ficus|hortensia|cinta|molde|tierra/.test(t)) return "Insumos y homenajes";
+  if (/alquiler|local|epec|aguas|servidor|telefono|linea|hosting|internet/.test(t)) return "Alquiler y servicios";
+  if (/publicidad|publi\b|google ads|ads\b|diario|aviso|promocion|anuncio|instagram|meta ads|folleto/.test(t)) return "Publicidad y marketing";
+  if (/registro de marca|arancel|impuesto|monotributo|afip|arca|iibb|tasa/.test(t)) return "Impuestos y trámites";
+  if (/urna|caja|box|bolsa|arbol|foto|impres|papel|sticker|precinto|guante|alcohol|ficus|hortensia|cinta|molde|tierra|tarro|pote|circulo|carton|yeso|cemento|hilo|detergente|linsofort|limpieza|libreria|copias|folio|formulario|plasticola|fibron|compas|viruta|sanitizante|palita|lisonfort|bandeja|desodorante|toallita|tijera|tinta|voligoma/.test(t)) return "Insumos y homenajes";
   return "Otros";
 }
 
