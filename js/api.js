@@ -302,3 +302,19 @@ arrancar();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
+
+
+/* Versión nueva publicada → se recarga sola (al volver a la app o al tocar Actualizar). */
+async function revisarVersionNueva() {
+  try {
+    const r = await fetch("version.txt?t=" + Date.now(), { cache: "no-store" });
+    const v = (await r.text()).trim();
+    if (v && window.APP_VERSION && v !== window.APP_VERSION) {
+      location.reload();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarVersionNueva(); });
+setInterval(revisarVersionNueva, 5 * 60 * 1000);

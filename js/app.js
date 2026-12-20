@@ -45,7 +45,8 @@ const ESTADOS_KANBAN = [
 ];
 
 function cargarApp() {
-  // Recarga la vista actual (botón "Actualizar").
+  // Recarga la vista actual (botón "Actualizar"). Si hay versión nueva, recarga la página.
+  if (typeof revisarVersionNueva === "function") revisarVersionNueva();
   if (!usuarioActual) { mostrarLogin(); return; }
   iniciarSistema();
 }
