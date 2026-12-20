@@ -16,6 +16,10 @@ let periodoCostos = "MES";  // MES | MES_ANT | 12M
 const CATEGORIAS_GASTO_APP = [
   "GASTO DE OPERACIÓN", "GASTO FIJO", "GASTO ADMINISTRATIVO", "BIENES DE CAPITAL", "INVERSIÓN INICIAL"
 ];
+const CONCEPTOS_GASTO_APP = [
+  "Cremación", "Transporte", "Comisiones veterinarias", "Insumos y homenajes", "Sueldos y armado",
+  "Alquiler y servicios", "Publicidad y marketing", "Impuestos y trámites", "Inversión / bienes de capital", "Otros"
+];
 const FORMAS_PAGO_GASTO_APP = ["MERCADO PAGO DE SOMOS UNO", "EFECTIVO", "TRANSFERENCIA"];
 
 function esDueno() {
@@ -81,11 +85,30 @@ async function abrirNuevoGasto() {
   setTimeout(() => {
     const imp = document.getElementById("f_importe");
     if (imp) imp.setAttribute("inputmode", "decimal");
+
+    // Sugiere el concepto según lo que se escribe en el detalle (se puede cambiar a mano).
+    const det = document.getElementById("f_detalle");
+    const cat = document.getElementById("f_categoria");
+    const con = document.getElementById("f_concepto");
+    if (!det || !con) return;
+    let elegidoAMano = false;
+    con.addEventListener("change", () => { elegidoAMano = true; });
+    const sugerir = () => {
+      if (elegidoAMano) return;
+      if (!det.value.trim() && !(cat && /CAPITAL|INVERSI/.test(cat.value))) { con.value = ""; return; }
+      const c = conceptoPorPalabras({ detalle: det.value, categoria: cat ? cat.value : "" });
+      con.value = c === "Otros" ? "" : c;
+    };
+    det.addEventListener("input", sugerir);
+    if (cat) cat.addEventListener("change", sugerir);
   }, 30);
 
   const r = await ui.formulario("Nuevo gasto", [
     { nombre: "importe", etiqueta: "Importe en pesos", tipo: "text", placeholder: "Ej.: 25.000", obligatorio: true },
     { nombre: "detalle", etiqueta: "Detalle", tipo: "text", placeholder: "Ej.: urnas, cremación, sueldo…", obligatorio: true },
+    { nombre: "concepto", etiqueta: "Concepto", tipo: "select", valor: "", obligatorio: true,
+      ayuda: "Se sugiere solo según el detalle; podés cambiarlo.",
+      opciones: [{ valor: "", texto: "Elegí un concepto…" }].concat(CONCEPTOS_GASTO_APP.map(c => ({ valor: c, texto: c }))) },
     { nombre: "categoria", etiqueta: "Categoría", tipo: "select", valor: "GASTO DE OPERACIÓN",
       opciones: CATEGORIAS_GASTO_APP.map(c => ({ valor: c, texto: mayuscula(c.toLowerCase()) })) },
     { nombre: "formaPago", etiqueta: "Forma de pago", tipo: "select", valor: FORMAS_PAGO_GASTO_APP[0],
@@ -100,7 +123,7 @@ async function abrirNuevoGasto() {
 
   try {
     await llamarApi("registrarGastoDueno", [{
-      fecha: r.fecha, importe: importe, detalle: r.detalle, categoria: r.categoria, formaPago: r.formaPago
+      fecha: r.fecha, importe: importe, detalle: r.detalle, categoria: r.categoria, concepto: r.concepto, formaPago: r.formaPago
     }]);
     ui.toast("Gasto guardado: " + fmtPesos(importe) + " · " + r.detalle);
     finanzasCache = null;
@@ -139,8 +162,16 @@ function ultimos12Meses(hoy) {
   return lista;
 }
 
-/** Clasifica un gasto por su detalle para ver la estructura de costos. */
+/**
+ * Concepto de un gasto: el elegido en la columna CONCEPTO de GASTO;
+ * si está vacío (gastos viejos), se deduce por palabras del detalle.
+ */
 function conceptoGasto(g) {
+  if (g.concepto) return g.concepto;
+  return conceptoPorPalabras(g);
+}
+
+function conceptoPorPalabras(g) {
   const t = normalizarTexto(g.detalle);
   if (g.categoria === "BIENES DE CAPITAL" || g.categoria === "INVERSIÓN INICIAL") return "Inversión / bienes de capital";
   if (/cremac/.test(t)) return "Cremación";
@@ -346,7 +377,7 @@ function seccionGestion(pedidos, fin, calc) {
       ${tile("Pedidos del período", fmtNum(nPed))}
     </div>
     <div class="m-grid">
-      ${barrasPesos("Gastos por concepto", porConcepto, totGas, "Clasificado según el detalle del gasto")}
+      ${barrasPesos("Gastos por concepto", porConcepto, totGas, "Columna CONCEPTO; en los gastos viejos sin concepto, se deduce del detalle")}
       ${barrasPesos("Gastos por categoría", porCategoria, totGas)}
       ${barrasPesos("Cobrado por cada socio", porCobrador, ingresos.reduce((s, i) => s + i.monto, 0), "Según la columna COBRADOR de INGRESOS")}
       ${barrasPesos("Cobrado por plan", porPlan, ingresos.reduce((s, i) => s + i.monto, 0))}
