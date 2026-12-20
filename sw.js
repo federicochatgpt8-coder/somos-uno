@@ -4,5 +4,9 @@ self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request, { cache: "no-cache" }).catch(() => caches.match(e.request)));
+  // "no-cache": siempre pregunta al servidor si hay versión nueva.
+  const pedido = e.request.mode === "navigate"
+    ? fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
+    : fetch(e.request, { cache: "no-cache" });
+  e.respondWith(pedido.catch(() => caches.match(e.request)));
 });
