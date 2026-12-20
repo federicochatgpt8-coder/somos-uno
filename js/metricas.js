@@ -1,5 +1,6 @@
 /**
- * Somos Uno – sección de Métricas (solo administradores).
+ * Somos Uno – sección de Métricas (administradores y dueños).
+ * Facturación y finanzas solo para el rol DUEÑO (ver dueno.js).
  * Semana, mes, año e histórico, calculados con los pedidos ya cargados.
  *
  * Criterios:
@@ -10,6 +11,11 @@
  */
 
 let transportistasNombres = null;
+
+/** Facturación e importes: solo los ve el dueño. */
+function verFacturacion() {
+  return !!(usuarioActual && usuarioActual.esDueno);
+}
 
 async function nombresTransportistas() {
   if (transportistasNombres) return transportistasNombres;
@@ -246,8 +252,8 @@ function seccionPeriodo(per, pedidos, nombres) {
       ${tile("En curso", fmtNum(m.enCurso), "de los ingresados en el período")}
       ${tile("Finalizados", fmtNum(m.cerrados), "de los ingresados en el período")}
       ${tile("Cancelados", fmtNum(m.cancelados))}
-      ${tile("Facturación", fmtPesos(m.facturacion), vs("facturacion"), "Suma de MONTO de los ingresados no cancelados")}
-      ${tile("Ticket promedio", m.validos ? fmtPesos(m.ticket) : "—")}
+      ${verFacturacion() ? tile("Facturación", fmtPesos(m.facturacion), vs("facturacion"), "Suma de MONTO de los ingresados no cancelados") : ""}
+      ${verFacturacion() ? tile("Ticket promedio", m.validos ? fmtPesos(m.ticket) : "—") : ""}
     </div>
 
     <div class="m-grid">
@@ -306,14 +312,17 @@ async function renderMetricas(pedidos) {
     <div class="metricas">
       <nav class="m-nav">
         <a href="#m-ahora" onclick="irAMetrica(event,'m-ahora')">Ahora</a>
+        ${verFacturacion() ? `<a href="#m-finanzas" onclick="irAMetrica(event,'m-finanzas')">💰 Finanzas</a>` : ""}
         ${pers.map(p => `<a href="#m-${p.id}" onclick="irAMetrica(event,'m-${p.id}')">${p.titulo}</a>`).join("")}
       </nav>
       <div id="m-ahora">${seccionAhora(pedidos)}</div>
+      ${verFacturacion() ? `<div id="m-finanzas"><section class="m-seccion"><p class="vacio">Cargando finanzas…</p></section></div>` : ""}
       ${htmlRevisionVets(pedidos)}
       ${pers.map(p => seccionPeriodo(p, pedidos, nombres)).join("")}
       <p class="m-nota">Ingresados = pedidos cargados en el período (sin cancelados). Viajes = tramos con fecha real dentro del período. Las comparaciones son contra el mismo tramo del período anterior.</p>
     </div>`;
   ponerMenuAdmin();
+  if (verFacturacion() && typeof renderFinanzas === "function") renderFinanzas(pedidos);
 }
 
 function irAMetrica(ev, id) {

@@ -39,7 +39,7 @@ function tokenVigente(token) {
 /** Funciones que solo leen: se pueden reintentar sin riesgo de hacer algo dos veces. */
 const FUNCIONES_LECTURA = new Set([
   "ping", "quienSoy", "obtenerPedidos", "obtenerTareasTransportista", "obtenerTransportistas",
-  "obtenerLogPedido", "obtenerVeterinariasYAlias"
+  "obtenerLogPedido", "obtenerVeterinariasYAlias", "obtenerFinanzasDueno"
 ]);
 
 function errorDeRed(texto) {
@@ -203,9 +203,23 @@ async function alRecibirCredencialGoogle(resp) {
 }
 
 function entrar(usuario) {
-  usuarioActual = usuario;
+  usuarioActual = prepararUsuario(usuario);
   mostrarMensajeLogin("");
   iniciarSistema();
+}
+
+/**
+ * El DUEÑO usa toda la pantalla de administrador (tipo = "ADMINISTRADOR")
+ * y además puede pasar a "Mis viajes" (tipo = "TRANSPORTISTA").
+ * Su rol real queda en usuario.rol / usuario.esDueno.
+ */
+function prepararUsuario(u) {
+  if (!u) return u;
+  const rol = String(u.rol || u.tipo || "").trim().toUpperCase().replace("DUENO", "DUEÑO");
+  u.rol = rol;
+  u.esDueno = rol === "DUEÑO";
+  if (u.esDueno) u.tipo = (typeof modoDueno !== "undefined" && modoDueno === "VIAJES") ? "TRANSPORTISTA" : "ADMINISTRADOR";
+  return u;
 }
 
 function cerrarSesionGoogle() {
