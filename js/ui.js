@@ -174,7 +174,7 @@ const ui = (function () {
     });
   }
 
-  return { toast, confirmar, pedirTexto, formulario, esc };
+  return { toast, confirmar, pedirTexto, formulario, esc, modal };
 })();
 
 /* Todas las alertas pasan a ser avisos suaves. */

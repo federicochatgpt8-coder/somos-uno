@@ -314,6 +314,9 @@ function renderDashboard(pedidos) {
       <div class="card">
         <div class="label">${titulo}</div>
         <div class="number">${cantidad}</div>
+        ${typeof GRUPOS_DOCUMENTACION !== "undefined" && GRUPOS_DOCUMENTACION[titulo] && cantidad ? `
+          <button class="btn-doc-card" title="Listado y documentación para el crematorio (PDF)"
+            onclick="abrirDocumentacionGrupo('${titulo}', event)">📥</button>` : ""}
       </div>
     `;
   }).join("");
@@ -871,7 +874,7 @@ function renderPedido(p) {
         <span title="DNI">${tieneAdjuntoValido(p.ADJUNTO_DNI) ? "🟢🪪" : "🔴🪪"}</span>
         <span title="Formulario">${tieneAdjuntoValido(p.ADJUNTO_FORMULARIO) ? "🟢📄" : "🔴📄"}</span>
         <span title="Foto retrato">${tieneAdjuntoValido(p.ADJUNTO_FOTO_RETRATO) ? "🟢📷" : "🔴📷"}</span>
-        <span title="Foto impresa: ${valorFotoImpresa(p.FOTO_IMPRESA)}">${fotoImpresaConfirmada(p.FOTO_IMPRESA) ? "🟢🖨️" : "🔴🖨️"}</span>
+        <span title="Foto impresa: ${valorFotoImpresa(p.FOTO_IMPRESA)}">${fotoImpresaConfirmada(p.FOTO_IMPRESA) ? "🟢🖨️" : "🔴🖨️"}</span>${typeof videoPedido === "function" && videoPedido(p) ? `<span title="Pidió video del proceso">🎥</span>` : ""}
       </div>
 
       <span class="badge ${clasePagoTarjeta(p.VERIFICACION_PAGO)}">
@@ -1449,6 +1452,8 @@ function verPedido(idPedido){
         </div>
       </div>
     ` : ""}    
+
+    ${esAdmin && typeof bloqueVideoCremacion === "function" ? bloqueVideoCremacion(pedido) : ""}
 
   `;
 }

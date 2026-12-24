@@ -631,3 +631,25 @@ body.modal-abierto .fab-gasto { display: none; }
   .g-lbl { font-size: 9px; }
   .fab-gasto { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
 }
+
+/* ===== Video de cremación y documentación para el crematorio ===== */
+.select-si-no { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid #d7dce2; border-radius: 8px; font-weight: 700; }
+.select-si-no.es-si { background: #eaf7ee; color: #1f7a3f; }
+.select-si-no.es-no { background: #fdecec; color: #b42318; }
+.card { position: relative; }
+.btn-doc-card {
+  position: absolute; top: 8px; right: 8px; padding: 4px 8px; border-radius: 10px;
+  background: #fff; border: 1px solid #d7dce2; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.btn-doc-card:hover { background: #f2f6fa; }
+.modal.modal-ancha { max-width: 920px; }
+.doc-tabla-scroll { overflow-x: auto; margin-top: 10px; }
+.doc-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-tabla th { text-align: left; color: var(--azul); font-weight: 800; padding: 6px 8px; border-bottom: 2px solid #eef0f3; white-space: nowrap; }
+.doc-tabla td { padding: 6px 8px; border-bottom: 1px solid #f2f4f7; white-space: nowrap; }
+.btn-doc-pdf { padding: 4px 10px; border-radius: 8px; background: #7c3aed; color: #fff; border: none; cursor: pointer; }
+.doc-aviso {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2000;
+  background: var(--azul); color: #fff; padding: 12px 18px; border-radius: 999px; font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
+}
