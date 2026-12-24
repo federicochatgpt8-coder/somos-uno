@@ -127,15 +127,67 @@ async function abrirDocumentacionGrupo(grupo, ev) {
     </div>
     <div id="docProgreso" class="doc-progreso"></div>`;
 
+  let modo = "compartir";
   const ok = await ui.modal({
     titulo: "📥 " + grupo,
-    cuerpo,
-    textoOk: "Descargar todo en un PDF",
+    cuerpo: cuerpo + `
+      <p class="doc-alternativa">
+        Se comparte la tabla y un PDF por mascota (WhatsApp, mail…).
+        <button type="button" class="btn-link" id="btnPdfUnico">Prefiero un solo PDF con todo adjunto</button>
+      </p>`,
+    textoOk: "📲 Preparar y compartir",
     textoCancelar: "Cerrar",
-    ancho: true,
-    alAbrir: caja => caja.classList.add("modal-ancha")
+    alAbrir: caja => {
+      caja.classList.add("modal-ancha");
+      caja.querySelector("#btnPdfUnico").onclick = () => {
+        modo = "unico";
+        caja.querySelector('[data-accion="ok"]').click();
+      };
+    }
   });
-  if (ok) generarPdfGrupo(grupo, pedidos);
+  if (ok) generarPdfGrupo(grupo, pedidos, modo);
+}
+
+/** Comparte los archivos (WhatsApp, etc.); si el equipo no puede, baja un ZIP. */
+async function compartirArchivos(grupo, archivos, fechaIso) {
+  const files = archivos.map(a => new File([a.bytes], a.nombre, { type: "application/pdf" }));
+  const puede = navigator.canShare && navigator.canShare({ files });
+
+  const ok = await ui.modal({
+    titulo: "Listo para enviar",
+    cuerpo: `<p class="modal-texto">${files.length} archivos: la tabla y ${files.length - 1} PDF por mascota.<br>
+      ${puede ? "Tocá <strong>Compartir</strong> y elegí WhatsApp y el contacto." : "Este equipo no permite compartir directo: se va a descargar un ZIP con todos los archivos."}</p>`,
+    textoOk: puede ? "📲 Compartir" : "⬇️ Descargar ZIP",
+    textoCancelar: "Cancelar"
+  });
+  if (!ok) return;
+
+  if (puede) {
+    try {
+      await navigator.share({ files, title: "Somos Uno · " + grupo, text: "Somos Uno · " + grupo + " · documentación" });
+      return;
+    } catch (e) {
+      if (e.name === "AbortError") return;           // la persona cerró el menú
+      ui.toast("No se pudo compartir (" + e.message + "). Bajo un ZIP.", "error");
+    }
+  }
+
+  if (typeof JSZip === "undefined") {
+    archivos.forEach((a, i) => setTimeout(() => descargarBytes(a.bytes, a.nombre), i * 400));
+    return;
+  }
+  const zip = new JSZip();
+  archivos.forEach(a => zip.file(a.nombre, a.bytes));
+  const blob = await zip.generateAsync({ type: "uint8array" });
+  descargarBytes(blob, "Somos_Uno_" + grupo.replace(/\s+/g, "_") + "_" + fechaIso + ".zip", "application/zip");
+}
+
+function descargarBytes(bytes, nombre, tipo) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: tipo || "application/pdf" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 /** Pide al servidor el PDF de un pedido (formulario + DNI) y devuelve sus bytes. */
@@ -148,7 +200,8 @@ async function pdfDocumentacion(idPedido) {
   return bytes;
 }
 
-async function generarPdfGrupo(grupo, pedidos) {
+async function generarPdfGrupo(grupo, pedidos, modo) {
+  const compartir = modo !== "unico";
   if (typeof PDFLib === "undefined") { ui.toast("Error: no se pudo cargar el generador de PDF. Recargá la app.", "error"); return; }
   const { PDFDocument, StandardFonts, rgb, PDFName, PDFString, PDFHexString } = PDFLib;
 
@@ -222,7 +275,9 @@ async function generarPdfGrupo(grupo, pedidos) {
       pag.drawText("Somos Uno", { x: margen, y: alto - margen - 4, size: 18, font: negrita, color: azul });
       pag.drawText(limpio(grupo + " · " + fechaTxt + " · " + filas.length + " mascotas"),
         { x: margen, y: alto - margen - 24, size: 11, font: fuente, color: gris });
-      pag.drawText("Para descargar la documentación de cada mascota, tocá el clip de su fila (o abrí el panel \"Adjuntos\" del visor de PDF).",
+      pag.drawText(compartir
+          ? "La documentación de cada mascota va en un PDF aparte, con el nombre indicado en la columna Documentación."
+          : "Para descargar la documentación de cada mascota, tocá el clip de su fila (o abrí el panel \"Adjuntos\" del visor de PDF).",
         { x: margen, y: margen - 14, size: 8.5, font: fuente, color: gris });
       y = alto - margen - 58;
       let x = margen;
@@ -269,7 +324,7 @@ async function generarPdfGrupo(grupo, pedidos) {
         pag.drawRectangle({ x, y: y - 5, width: 30, height: 16, color: rojo });
         pag.drawText("PDF", { x: x + 5, y: y - 0.5, size: 9, font: negrita, color: rgb(1, 1, 1) });
         pag.drawText(cortar(archivo.nombre, fuente, 7.5, 110), { x: x + 36, y: y, size: 7.5, font: fuente, color: gris });
-        adjuntar(pag, [x - 2, y - 7, x + 32, y + 13], f, archivo);
+        if (!compartir) adjuntar(pag, [x - 2, y - 7, x + 32, y + 13], f, archivo);
       } else {
         pag.drawText("FALTA", { x, y, size: 10, font: negrita, color: rgb(0.7, 0.14, 0.1) });
       }
@@ -287,14 +342,18 @@ async function generarPdfGrupo(grupo, pedidos) {
 
     progreso("Guardando PDF…");
     const bytes = await pdf.save();
-    const blob = new Blob([bytes], { type: "application/pdf" });
     const iso = hoy.getFullYear() + "-" + String(hoy.getMonth() + 1).padStart(2, "0") + "-" + String(hoy.getDate()).padStart(2, "0");
-    const nombre = "Somos_Uno_" + grupo.replace(/\s+/g, "_") + "_" + iso + ".pdf";
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = nombre;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const nombre = (compartir ? "00_Listado_" : "Somos_Uno_") + grupo.replace(/\s+/g, "_") + "_" + iso + ".pdf";
+
+    if (compartir) {
+      aviso.remove();
+      if (errores.length) ui.toast("Sin documentación: " + errores.join(" · "), "error");
+      const archivos = [{ nombre, bytes }].concat(
+        filas.filter(f => individuales[f.id]).map(f => individuales[f.id]));
+      await compartirArchivos(grupo, archivos, iso);
+      return;
+    }
+    descargarBytes(bytes, nombre);
 
     const mb = (bytes.length / 1048576).toFixed(1);
     if (errores.length) ui.toast(`PDF descargado (${mb} MB). Sin documentación: ${errores.join(" · ")}`, "error");
