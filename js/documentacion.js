@@ -150,7 +150,7 @@ async function pdfDocumentacion(idPedido) {
 
 async function generarPdfGrupo(grupo, pedidos) {
   if (typeof PDFLib === "undefined") { ui.toast("Error: no se pudo cargar el generador de PDF. Recargá la app.", "error"); return; }
-  const { PDFDocument, StandardFonts, rgb } = PDFLib;
+  const { PDFDocument, StandardFonts, rgb, PDFName, PDFNull } = PDFLib;
 
   const aviso = document.createElement("div");
   aviso.className = "doc-aviso";
@@ -178,12 +178,17 @@ async function generarPdfGrupo(grupo, pedidos) {
     /* ---- Listado (A4 apaisado) ---- */
     const cols = [
       ["ID", 90], ["Mascota", 150], ["Plan", 110], ["Tipo", 80],
-      ["Devolución cenizas", 120], ["Foto", 60], ["Video", 60], ["Documentación", 100]
+      ["Devolución cenizas", 120], ["Foto", 60], ["Video", 60], ["PDF", 100]
     ];
     const ancho = 842, alto = 595, margen = 36, filaAlto = 20;
+    const enlaces = [];        // celdas "PDF" del listado
+    const destinos = {};       // id pedido → primera página de su documentación
+    const volver = [];         // botones "Volver al listado"
+    let primeraListado = null;
     let pag, y;
     const nuevaPagina = () => {
       pag = pdf.addPage([ancho, alto]);
+      if (!primeraListado) primeraListado = pag;
       pag.drawText("Somos Uno", { x: margen, y: alto - margen - 4, size: 18, font: negrita, color: azul });
       pag.drawText(limpio(grupo + " · " + fechaTxt + " · " + filas.length + " mascotas"),
         { x: margen, y: alto - margen - 24, size: 11, font: fuente, color: gris });
@@ -196,14 +201,26 @@ async function generarPdfGrupo(grupo, pedidos) {
     nuevaPagina();
     filas.forEach((f, i) => {
       if (y < margen + 10) nuevaPagina();
-      const valores = [f.id, f.mascota, f.plan, f.tipo, f.cenizas, f.foto, f.video, f.tieneDocs ? "Adjunta" : "FALTA"];
+      const valores = [f.id, f.mascota, f.plan, f.tipo, f.cenizas, f.foto, f.video, ""];
       let x = margen;
       if (i % 2) pag.drawRectangle({ x: margen - 4, y: y - 6, width: ancho - 2 * margen + 8, height: filaAlto, color: rgb(0.98, 0.98, 0.99) });
       valores.forEach((v, j) => {
         const w = cols[j][1];
+        if (j === 7) {
+          if (f.tieneDocs) {
+            // Ícono "PDF" rojo; el enlace se agrega cuando ya existe la página destino.
+            pag.drawRectangle({ x, y: y - 4, width: 34, height: 15, color: rgb(0.86, 0.15, 0.15) });
+            pag.drawText("PDF", { x: x + 6, y: y, size: 9, font: negrita, color: rgb(1, 1, 1) });
+            pag.drawText("Ver", { x: x + 40, y, size: 9, font: fuente, color: rgb(0.86, 0.15, 0.15) });
+            enlaces.push({ pagina: pag, rect: [x - 2, y - 6, x + 60, y + 13], id: f.id });
+          } else {
+            pag.drawText("FALTA", { x, y, size: 10, font: negrita, color: rgb(0.7, 0.14, 0.1) });
+          }
+          x += w;
+          return;
+        }
         pag.drawText(cortar(v, j === 1 ? negrita : fuente, 10, w - 8), {
-          x, y, size: 10, font: j === 1 ? negrita : fuente,
-          color: v === "FALTA" ? rgb(0.7, 0.14, 0.1) : rgb(0.13, 0.15, 0.18)
+          x, y, size: 10, font: j === 1 ? negrita : fuente, color: rgb(0.13, 0.15, 0.18)
         });
         x += w;
       });
@@ -221,9 +238,15 @@ async function generarPdfGrupo(grupo, pedidos) {
       const encabezado = (pagina) => {
         const { width, height } = pagina.getSize();
         pagina.drawRectangle({ x: 0, y: height - 34, width, height: 34, color: rgb(1, 1, 1), opacity: 0.92 });
-        pagina.drawText(cortar(f.mascota, negrita, 14, 220), { x: 24, y: height - 23, size: 14, font: negrita, color: azul });
-        pagina.drawText(limpio(`${f.id} · ${f.plan} · ${f.tipo} · Cenizas: ${f.cenizas} · Foto: ${f.foto} · Video: ${f.video}`),
-          { x: 250, y: height - 22, size: 10, font: fuente, color: gris });
+        pagina.drawText(cortar(f.mascota, negrita, 14, 170), { x: 24, y: height - 23, size: 14, font: negrita, color: azul });
+        pagina.drawText(cortar(`${f.id} · ${f.plan} · ${f.tipo} · Cenizas: ${f.cenizas} · Foto: ${f.foto} · Video: ${f.video}`, fuente, 9, width - 330),
+          { x: 200, y: height - 22, size: 9, font: fuente, color: gris });
+        // Botón "Volver al listado"
+        const bx = width - 118;
+        pagina.drawRectangle({ x: bx, y: height - 28, width: 100, height: 18, color: rgb(0.93, 0.95, 0.97) });
+        pagina.drawText("^ Volver al listado", { x: bx + 7, y: height - 23, size: 9, font: negrita, color: azul });
+        volver.push({ pagina, rect: [bx, height - 28, bx + 100, height - 10] });
+        destinos[f.id] = pagina;
       };
 
       try {
@@ -240,6 +263,17 @@ async function generarPdfGrupo(grupo, pedidos) {
           { x: 24, y: 780, size: 11, font: fuente, color: rgb(0.7, 0.14, 0.1) });
       }
     }
+
+    /* ---- Enlaces internos (listado ⇄ documentos) ---- */
+    const enlazar = (pagina, rect, destino) => {
+      const annot = pdf.context.obj({
+        Type: "Annot", Subtype: "Link", Rect: rect, Border: [0, 0, 0],
+        Dest: [destino.ref, PDFName.of("XYZ"), PDFNull, PDFNull, PDFNull]
+      });
+      pagina.node.addAnnot(pdf.context.register(annot));
+    };
+    enlaces.forEach(e => { if (destinos[e.id]) enlazar(e.pagina, e.rect, destinos[e.id]); });
+    volver.forEach(v => enlazar(v.pagina, v.rect, primeraListado));
 
     progreso("Guardando PDF…");
     const bytes = await pdf.save();
